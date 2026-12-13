@@ -572,6 +572,108 @@ export async function createInvoicePdf(invoice, baseUrl = '') {
   });
 }
 
+function bulkDocumentHeader(document, title, subtitle = '') {
+  document.font('Helvetica-Bold').fontSize(22).fillColor('#20283a').text(title);
+  document.moveTo(48, 82).lineTo(547, 82).strokeColor('#e3bd15').lineWidth(5).stroke();
+  if (subtitle) document.font('Helvetica').fontSize(9).fillColor('#687086').text(subtitle, 48, 98);
+  document.y = subtitle ? 124 : 104;
+}
+
+function renderBulkPackingPage(document, consignment, user) {
+  bulkDocumentHeader(document, 'PACKING LIST', `${consignment.customer_ref} · ${consignment.customer_name}`);
+  document.font('Helvetica-Bold').fontSize(10).fillColor('#687086').text('SHIPMENT', 48, document.y);
+  document.font('Helvetica').fontSize(10).fillColor('#20283a').text(`${consignment.shipment_name} · ${consignment.shipment_reference}`, 48, document.y + 16);
+  document.font('Helvetica-Bold').fontSize(10).fillColor('#687086').text('DELIVERY TO', 310, 124);
+  document.font('Helvetica').fontSize(9).fillColor('#20283a').text(`${consignment.delivery_contact_name || consignment.customer_name}\n${consignment.sri_lankan_address || 'Address not provided'}\n${consignment.phone_lk || ''}`, 310, 140, { width: 237, lineGap: 2 });
+  let y = 205;
+  document.rect(48, y, 499, 25).fill('#f0d405');
+  document.font('Helvetica-Bold').fontSize(8).fillColor('#302b00').text('#', 48, y + 8).text('DESCRIPTION', 75, y + 8).text('DIMENSIONS', 260, y + 8).text('QTY', 415, y + 8, { width: 49, align: 'right' }).text('VOLUME', 474, y + 8, { width: 73, align: 'right' });
+  y += 32;
+  consignment.items.forEach((item, index) => {
+    if (y > 710) { document.addPage(); y = 55; }
+    const cubicTotal = Number(item.height_cm) * Number(item.width_cm) * Number(item.depth_cm) / 1_000_000 * Number(item.quantity);
+    document.font('Helvetica').fontSize(9).fillColor('#20283a').text(String(index + 1), 48, y, { width: 20 }).text(item.description || 'Cargo item', 75, y, { width: 175 }).text(`${item.height_cm} × ${item.width_cm} × ${item.depth_cm} cm`, 260, y, { width: 145 }).text(String(item.quantity), 415, y, { width: 49, align: 'right' }).text(`${cubicTotal.toFixed(3)} m³`, 474, y, { width: 73, align: 'right' });
+    y += 25;
+    document.moveTo(48, y).lineTo(547, y).strokeColor('#e7eaf0').stroke();
+  });
+  document.font('Helvetica-Bold').fontSize(11).fillColor('#20283a').text(`Total packages/items: ${consignment.total_items}`, 310, Math.min(y + 20, 740), { width: 237, align: 'right' });
+}
+
+function renderBulkInvoicePage(document, invoice, snapshot) {
+  bulkDocumentHeader(document, 'INVOICE', `${invoice.invoiceNumber} · ${snapshot.customer?.reference || ''}`);
+  document.font('Helvetica-Bold').fontSize(10).fillColor('#687086').text('CUSTOMER', 48, 124);
+  document.font('Helvetica-Bold').fontSize(14).fillColor('#20283a').text(snapshot.customer?.name || 'Customer', 48, 142, { width: 240 });
+  document.font('Helvetica').fontSize(9).fillColor('#4f596b').text(`${snapshot.customer?.germanAddress || 'Address not provided'}\n${snapshot.customer?.phoneGermany || ''}`, 48, 164, { width: 240, lineGap: 2 });
+  document.font('Helvetica-Bold').fontSize(10).fillColor('#687086').text('SHIPMENT', 310, 124);
+  document.font('Helvetica').fontSize(10).fillColor('#20283a').text(`${snapshot.shipment?.name || 'Shipment'}\n${snapshot.shipment?.reference || ''}\nIssue date: ${new Intl.DateTimeFormat('en-GB').format(new Date(snapshot.issuedDate || invoice.issuedDate))}`, 310, 142, { width: 237, lineGap: 3 });
+  let y = 235;
+  document.rect(48, y, 499, 25).fill('#0d2b45');
+  document.font('Helvetica-Bold').fontSize(8).fillColor('#ffffff').text('DESCRIPTION', 58, y + 8).text('QTY', 390, y + 8, { width: 45, align: 'right' }).text('AMOUNT', 462, y + 8, { width: 75, align: 'right' });
+  y += 32;
+  const currency = snapshot.currency || 'EUR';
+  const money = value => `${currency === 'EUR' ? '€' : currency} ${Number(value || 0).toFixed(2)}`;
+  (snapshot.items || []).forEach(item => {
+    document.font('Helvetica').fontSize(9).fillColor('#20283a').text(item.description || 'Cargo item', 58, y, { width: 310 }).text(String(item.quantity || 1), 390, y, { width: 45, align: 'right' }).text(money(item.amount), 462, y, { width: 75, align: 'right' });
+    y += 24;
+    document.moveTo(48, y).lineTo(547, y).strokeColor('#e7eaf0').stroke();
+  });
+  y += 18;
+  [['Subtotal', snapshot.itemsTotal], ['Delivery charge', snapshot.deliveryCharge], ['Discount', -Number(snapshot.discount || 0)], ['TOTAL', snapshot.finalTotal], ['Balance due', snapshot.balanceDue]].forEach(([label, value], index) => {
+    document.font(index >= 3 ? 'Helvetica-Bold' : 'Helvetica').fontSize(index >= 3 ? 11 : 9).fillColor('#20283a').text(label, 350, y, { width: 100 }).text(money(value), 462, y, { width: 75, align: 'right' });
+    y += index >= 3 ? 24 : 18;
+  });
+}
+
+function renderBulkCustomerList(document, shipment, consignments) {
+  bulkDocumentHeader(document, 'CUSTOMER LIST', `${shipment.name} · ${shipment.reference} · ${consignments.length} customers`);
+  let y = 145;
+  const drawHeader = () => {
+    document.rect(48, y, 499, 25).fill('#0d2b45');
+    document.font('Helvetica-Bold').fontSize(8).fillColor('#ffffff').text('#', 48, y + 8).text('REFERENCE', 75, y + 8).text('CUSTOMER', 170, y + 8).text('PHONE', 365, y + 8).text('ITEMS', 480, y + 8, { width: 67, align: 'right' });
+    y += 32;
+  };
+  drawHeader();
+  consignments.forEach((consignment, index) => {
+    if (y > 740) { document.addPage(); y = 55; drawHeader(); }
+    document.font('Helvetica').fontSize(9).fillColor('#20283a').text(String(index + 1), 48, y, { width: 20 }).text(consignment.customer_ref, 75, y, { width: 85 }).text(consignment.customer_name, 170, y, { width: 185 }).text(consignment.phone_lk || consignment.phone_de || '—', 365, y, { width: 105 }).text(String(consignment.total_items), 480, y, { width: 67, align: 'right' });
+    y += 23;
+    document.moveTo(48, y).lineTo(547, y).strokeColor('#e7eaf0').stroke();
+  });
+}
+
+app.get('/api/shipments/:shipmentId/bulk-documents', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const type = String(req.query.type || '').toLowerCase();
+    if (!['packing-list', 'invoice', 'customer-list'].includes(type)) return res.status(400).send('Choose packing-list, invoice, or customer-list.');
+    const shipment = await Container.findById(req.params.shipmentId).lean();
+    if (!shipment) return res.status(404).send('Shipment not found.');
+    const ids = await Consignment.find({ container: shipment._id }).sort({ createdAt: 1 }).distinct('_id');
+    const consignments = (await Promise.all(ids.map(id => presentConsignment(id)))).filter(Boolean);
+    if (!consignments.length) return res.status(400).send('This shipment has no customers yet.');
+    const eligiblePacking = consignments.filter(consignment => consignment.items.length);
+    const invoices = type === 'invoice'
+      ? await Invoice.find({ consignment: { $in: ids }, status: { $ne: 'VOID' } }).sort({ issuedDate: 1 })
+      : [];
+    if (type === 'packing-list' && !eligiblePacking.length) return res.status(400).send('No customer has delivery items for a packing list.');
+    if (type === 'invoice' && !invoices.length) return res.status(400).send('No issued invoices are available for this shipment.');
+    const document = new PDFDocument({ size: 'A4', margin: 48 });
+    const safeReference = String(shipment.reference || shipment.name).replace(/[^a-z0-9_-]+/gi, '-');
+    res.attachment(`${type}-${safeReference}.pdf`);
+    document.pipe(res);
+    if (type === 'customer-list') renderBulkCustomerList(document, shipment, consignments);
+    else if (type === 'packing-list') {
+      eligiblePacking.forEach((consignment, index) => { if (index) document.addPage(); renderBulkPackingPage(document, consignment, req.user); });
+    } else {
+      for (let index = 0; index < invoices.length; index += 1) {
+        if (index) document.addPage();
+        const snapshot = await prepareInvoiceSnapshotForPdf(invoices[index]);
+        renderBulkInvoicePage(document, invoices[index], snapshot);
+      }
+    }
+    document.end();
+  } catch (error) { res.status(500).send(error.message || 'Bulk document generation failed.'); }
+});
+
 app.get('/api/public/business', async (req, res, next) => {
   try {
     const administrator = await User.findOne({ role: { $in: ['OWNER', 'ADMIN'] }, businessName: { $nin: ['', null] } })
