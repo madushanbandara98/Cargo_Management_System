@@ -587,7 +587,7 @@ function renderBulkPackingPage(document, consignment, user) {
   document.font('Helvetica-Bold').fontSize(10).fillColor('#687086').text('DELIVERY TO', 310, 124);
   document.font('Helvetica').fontSize(9).fillColor('#20283a').text(`${consignment.delivery_contact_name || consignment.customer_name}\n${consignment.sri_lankan_address || 'Address not provided'}\n${consignment.phone_lk || ''}`, 310, 140, { width: 237, lineGap: 2 });
   const noteText = String(consignment.special_note || '').trim();
-  const noteHeight = noteText ? Math.max(34, document.heightOfString(noteText, { width: 471 }) + 24) : 0;
+  const noteHeight = noteText ? Math.max(58, document.heightOfString(noteText, { width: 471 }) + 40) : 0;
   if (noteText) {
     document.roundedRect(48, 174, 499, noteHeight, 6).fill('#fde2df').strokeColor('#b42318').lineWidth(1.6).stroke();
     document.roundedRect(62, 184, 96, 18, 4).fill('#b42318');
@@ -1303,7 +1303,7 @@ app.get('/api/consignments/:id/packing-list', requireAuth, requireAdmin, async (
   document.roundedRect(48, referenceY, 499, 24, 5).fill('#f0d405');
   document.font('Helvetica-Bold').fontSize(9).fillColor('#302b00').text(`CUSTOMER REF  ${consignment.customer_ref}`, 62, referenceY + 7, { width: 471 });
   const noteText = String(consignment.special_note || '').trim();
-  const noteHeight = noteText ? Math.max(34, document.heightOfString(noteText, { width: 471 }) + 24) : 0;
+  const noteHeight = noteText ? Math.max(58, document.heightOfString(noteText, { width: 471 }) + 40) : 0;
   if (noteText) {
     document.roundedRect(48, referenceY + 34, 499, noteHeight, 6).fill('#fde2df').strokeColor('#b42318').lineWidth(1.6).stroke();
     document.roundedRect(62, referenceY + 44, 96, 18, 4).fill('#b42318');
