@@ -242,6 +242,7 @@ async function presentConsignment(id) {
   return {
     id: summary._id.toString(), shipment_id: summary.container._id.toString(), customer_id: summary.customer._id.toString(),
     rate_per_cubic: summary.ratePerCubic, delivery_charge: summary.deliveryCharge, discount,
+    special_note: summary.specialNote || '',
     all_items_entered: summary.allItemsEntered, delivery_status: summary.deliveryStatus || 'PENDING',
     delivered_at: summary.deliveredAt || null,
     delivered_by: summary.deliveredBy ? { id: summary.deliveredBy._id.toString(), username: summary.deliveredBy.username, full_name: summary.deliveredBy.fullName } : null,
@@ -585,7 +586,14 @@ function renderBulkPackingPage(document, consignment, user) {
   document.font('Helvetica').fontSize(10).fillColor('#20283a').text(`${consignment.shipment_name} · ${consignment.shipment_reference}`, 48, document.y + 16);
   document.font('Helvetica-Bold').fontSize(10).fillColor('#687086').text('DELIVERY TO', 310, 124);
   document.font('Helvetica').fontSize(9).fillColor('#20283a').text(`${consignment.delivery_contact_name || consignment.customer_name}\n${consignment.sri_lankan_address || 'Address not provided'}\n${consignment.phone_lk || ''}`, 310, 140, { width: 237, lineGap: 2 });
-  let y = 205;
+  const noteText = String(consignment.special_note || '').trim();
+  const noteHeight = noteText ? Math.max(34, document.heightOfString(noteText, { width: 471 }) + 24) : 0;
+  if (noteText) {
+    document.roundedRect(48, 174, 499, noteHeight, 6).fill('#f5efff').strokeColor('#c8b7e5').stroke();
+    document.font('Helvetica-Bold').fontSize(8).fillColor('#5a3b91').text('SPECIAL NOTE', 62, 184);
+    document.font('Helvetica').fontSize(9).fillColor('#3f315b').text(noteText, 62, 197, { width: 471, lineGap: 2 });
+  }
+  let y = noteText ? 174 + noteHeight + 20 : 205;
   document.rect(48, y, 499, 25).fill('#f0d405');
   document.font('Helvetica-Bold').fontSize(8).fillColor('#302b00').text('#', 48, y + 8).text('DESCRIPTION', 75, y + 8).text('DIMENSIONS', 260, y + 8).text('QTY', 415, y + 8, { width: 49, align: 'right' }).text('VOLUME', 474, y + 8, { width: 73, align: 'right' });
   y += 32;
@@ -1230,9 +1238,10 @@ app.post('/api/shipments/:shipmentId/consignments', requireAuth, requireAdmin, a
         throw new Error('Pricing cannot be changed after an invoice or payment exists. Void and reissue the invoice instead.');
       }
     }
+    const specialNote = text(req.body.specialNote, 'Special note');
     const consignment = existing
-      ? await Consignment.findOneAndUpdate({ _id: existing._id }, { ratePerCubic: rate, deliveryCharge: delivery, allItemsEntered: Boolean(req.body.allItemsEntered), updatedAt: new Date() }, { new: true, runValidators: true })
-      : await Consignment.create({ sqliteId: await nextMongoSourceId(Consignment), container: shipmentId, customer: customer._id, ratePerCubic: rate, deliveryCharge: delivery, allItemsEntered: Boolean(req.body.allItemsEntered), createdAt: new Date(), updatedAt: new Date() });
+      ? await Consignment.findOneAndUpdate({ _id: existing._id }, { ratePerCubic: rate, deliveryCharge: delivery, specialNote, allItemsEntered: Boolean(req.body.allItemsEntered), updatedAt: new Date() }, { new: true, runValidators: true })
+      : await Consignment.create({ sqliteId: await nextMongoSourceId(Consignment), container: shipmentId, customer: customer._id, ratePerCubic: rate, deliveryCharge: delivery, specialNote, allItemsEntered: Boolean(req.body.allItemsEntered), createdAt: new Date(), updatedAt: new Date() });
     res.status(existing ? 200 : 201).json(await presentConsignment(consignment._id));
   } catch (error) { res.status(error.message === 'Shipment not found.' ? 404 : 400).json({ error: error.message }); }
 });
@@ -1292,7 +1301,14 @@ app.get('/api/consignments/:id/packing-list', requireAuth, requireAdmin, async (
   const referenceY = document.y;
   document.roundedRect(48, referenceY, 499, 24, 5).fill('#f0d405');
   document.font('Helvetica-Bold').fontSize(9).fillColor('#302b00').text(`CUSTOMER REF  ${consignment.customer_ref}`, 62, referenceY + 7, { width: 471 });
-  const addressY = referenceY + 36;
+  const noteText = String(consignment.special_note || '').trim();
+  const noteHeight = noteText ? Math.max(34, document.heightOfString(noteText, { width: 471 }) + 24) : 0;
+  if (noteText) {
+    document.roundedRect(48, referenceY + 34, 499, noteHeight, 6).fill('#f5efff').strokeColor('#c8b7e5').stroke();
+    document.font('Helvetica-Bold').fontSize(8).fillColor('#5a3b91').text('SPECIAL NOTE', 62, referenceY + 44);
+    document.font('Helvetica').fontSize(9).fillColor('#3f315b').text(noteText, 62, referenceY + 57, { width: 471, lineGap: 2 });
+  }
+  const addressY = referenceY + 36 + noteHeight;
   const addressWidth = 237;
   const addressTextWidth = 209;
   const addressHeight = Math.max(
