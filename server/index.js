@@ -589,9 +589,10 @@ function renderBulkPackingPage(document, consignment, user) {
   const noteText = String(consignment.special_note || '').trim();
   const noteHeight = noteText ? Math.max(34, document.heightOfString(noteText, { width: 471 }) + 24) : 0;
   if (noteText) {
-    document.roundedRect(48, 174, 499, noteHeight, 6).fill('#f5efff').strokeColor('#c8b7e5').stroke();
-    document.font('Helvetica-Bold').fontSize(8).fillColor('#5a3b91').text('SPECIAL NOTE', 62, 184);
-    document.font('Helvetica').fontSize(9).fillColor('#3f315b').text(noteText, 62, 197, { width: 471, lineGap: 2 });
+    document.roundedRect(48, 174, 499, noteHeight, 6).fill('#fde2df').strokeColor('#b42318').lineWidth(1.6).stroke();
+    document.roundedRect(62, 184, 96, 18, 4).fill('#b42318');
+    document.font('Helvetica-Bold').fontSize(8).fillColor('#ffffff').text('SPECIAL NOTE', 70, 190, { width: 80, align: 'center' });
+    document.font('Helvetica-Bold').fontSize(9).fillColor('#7a1b13').text(noteText, 62, 211, { width: 471, lineGap: 2 });
   }
   let y = noteText ? 174 + noteHeight + 20 : 205;
   document.rect(48, y, 499, 25).fill('#f0d405');
@@ -1304,9 +1305,10 @@ app.get('/api/consignments/:id/packing-list', requireAuth, requireAdmin, async (
   const noteText = String(consignment.special_note || '').trim();
   const noteHeight = noteText ? Math.max(34, document.heightOfString(noteText, { width: 471 }) + 24) : 0;
   if (noteText) {
-    document.roundedRect(48, referenceY + 34, 499, noteHeight, 6).fill('#f5efff').strokeColor('#c8b7e5').stroke();
-    document.font('Helvetica-Bold').fontSize(8).fillColor('#5a3b91').text('SPECIAL NOTE', 62, referenceY + 44);
-    document.font('Helvetica').fontSize(9).fillColor('#3f315b').text(noteText, 62, referenceY + 57, { width: 471, lineGap: 2 });
+    document.roundedRect(48, referenceY + 34, 499, noteHeight, 6).fill('#fde2df').strokeColor('#b42318').lineWidth(1.6).stroke();
+    document.roundedRect(62, referenceY + 44, 96, 18, 4).fill('#b42318');
+    document.font('Helvetica-Bold').fontSize(8).fillColor('#ffffff').text('SPECIAL NOTE', 70, referenceY + 50, { width: 80, align: 'center' });
+    document.font('Helvetica-Bold').fontSize(9).fillColor('#7a1b13').text(noteText, 62, referenceY + 71, { width: 471, lineGap: 2 });
   }
   const addressY = referenceY + 36 + noteHeight;
   const addressWidth = 237;
